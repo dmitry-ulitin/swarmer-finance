@@ -57,7 +57,7 @@ docker-compose up -d        # Start local PostgreSQL
 ### Monorepo Structure
 - `backend/` — Node.js + Express + PostgreSQL (raw SQL, no ORM)
 - `frontend/` — Angular 22 standalone components + Taiga UI v5
-- `docker-compose.yml` — local Postgres 15 (db: finance_db, localhost:5432)
+- `docker-compose.yml` — local Postgres 18 (db: finance_db, localhost:5432)
 - `backend/scripts/` — one-off SQL for migrating the legacy swarmerdb data
 
 ### Backend Request Flow

@@ -2,7 +2,7 @@
 name: swarmer-finance
 services:
   postgres:
-    image: postgres:15-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       - POSTGRES_USER=finance_user
@@ -11,6 +11,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # Postgres 18 images keep data under /var/lib/postgresql/18/docker
+      - postgres18_data:/var/lib/postgresql
 volumes:
-  postgres_data:
+  postgres18_data:

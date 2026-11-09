@@ -47,7 +47,7 @@ cd swarmer-finance
 docker-compose up -d
 ```
 
-This starts Postgres 15 on `localhost:5432` with database `finance_db`, user `finance_user`, password `123456`.
+This starts Postgres 18 on `localhost:5432` with database `finance_db`, user `finance_user`, password `123456`.
 
 **2. Configure environment**
 
