@@ -1,3 +1,4 @@
+import type { AccessLevel } from './account';
 import type { Category } from './category';
 
 export interface TransactionAccount {
@@ -6,6 +7,10 @@ export interface TransactionAccount {
     currency: string;
     scale: number;
     balance?: number;
+    /** Display name of the account's owner. */
+    owner_name?: string;
+    /** The user's level on the account; null when they cannot reach it. Set by the list only. */
+    access_level?: AccessLevel | null;
 }
 
 export interface Transaction {

@@ -82,6 +82,13 @@ export interface TransactionAccount {
   currency: string;
   scale: number;
   balance?: number;
+  /** Display name of the account's owner. */
+  owner_name: string;
+  /**
+   * The caller's level on the account, null when they cannot reach it (the
+   * far side of a transfer). Set by the transaction list only.
+   */
+  access_level?: 1 | 2 | 3 | 4 | null;
 }
 
 export interface TransactionDTO {

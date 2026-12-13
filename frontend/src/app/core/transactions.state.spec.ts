@@ -230,6 +230,38 @@ describe('TransactionsState.viewTransactions', () => {
   });
 });
 
+describe('TransactionsState.viewTransactions account owners', () => {
+  const acc = (id: number, name: string, access_level: 1 | 2 | 3 | 4 | null) =>
+    ({ id, name, currency: 'USD', scale: 2, owner_name: 'Bob', access_level });
+  const base = { user_id: 1, category: null, currency: null, scale: null, date: '2026-09-01', description: '', payee: null, txid: null, created_at: '', debit: 1, credit: 1 };
+  const rows = [
+    { ...base, id: 1, debit_account: acc(1, 'Bank', 1), credit_account: null },
+    { ...base, id: 2, debit_account: null, credit_account: acc(2, 'Joint', 3) },
+    { ...base, id: 3, debit_account: acc(3, 'Mine', 4), credit_account: acc(4, 'Savings', null) },
+    { ...base, id: 4, debit_account: acc(1, 'Bank', 2), credit_account: acc(3, 'Mine', 4) },
+  ];
+
+  it('adds the owner to accounts below co-owner and to unreachable ones', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ApiService, useValue: { getTransactions: () => of({ data: rows, error: null }) } },
+        { provide: AuthService, useValue: { isAuthenticated: () => true } },
+        { provide: NotificationService, useValue: { showError: vi.fn() } },
+        { provide: AccountsState, useValue: { accounts: signal([]), visibleAccounts: signal([]) } },
+      ],
+    });
+    const state = TestBed.inject(TransactionsState);
+    state.reload();
+    await Promise.resolve();
+    expect(state.viewTransactions().map(t => t.accountName)).toEqual([
+      'Bank (Bob)',
+      'Joint',
+      'Mine → Savings (Bob)',
+      'Bank (Bob) → Mine',
+    ]);
+  });
+});
+
 describe('TransactionsState.reloadWithout', () => {
   let state: TransactionsState;
   let getTransactions: ReturnType<typeof vi.fn>;

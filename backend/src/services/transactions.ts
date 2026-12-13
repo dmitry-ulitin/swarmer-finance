@@ -7,7 +7,7 @@ import * as userQueries from '../db/queries/users';
 import { getRatesTo, convertAmount, toDecimal, toCents } from './currency';
 import { Account, Transaction, TransactionDTO } from '../types';
 import { isTracked } from './chain';
-import { LEVEL, getAccessibleAccountIds, requireLevelOnAll } from './access';
+import { LEVEL, AccessLevel, getAccessMap, getAccessibleAccountIds, requireLevelOnAll } from './access';
 
 const UNCATEGORIZED_INCOME_CATEGORY_ID = 3;
 const UNCATEGORIZED_EXPENSE_CATEGORY_ID = 4;
@@ -196,12 +196,16 @@ export const getTransactions = async (
   userId: number,
   filters: transactionQueries.TransactionFilters
 ) => {
-  const { transactions, accessibleIds } = await findVisible(userId, filters);
+  const { transactions, accessibleIds, accessMap } = await findVisible(userId, filters);
   const sequential = !filters.details && !filters.categories?.length && !filters.type;
   const result = sequential && transactions.length > 0
     ? await attachRunningBalances(transactions, accessibleIds)
     : transactions;
-  return result.map(toDecimalTransactionDTO);
+  return result.map(t => toDecimalTransactionDTO({
+    ...t,
+    debit_account: t.debit_account ? withAccessLevel(t.debit_account, accessMap) : null,
+    credit_account: t.credit_account ? withAccessLevel(t.credit_account, accessMap) : null,
+  }));
 };
 
 /**
@@ -213,7 +217,8 @@ export const findVisible = async (
   userId: number,
   filters: transactionQueries.TransactionFilters
 ) => {
-  const accessibleIds = await getAccessibleAccountIds(userId);
+  const accessMap = await getAccessMap(userId);
+  const accessibleIds = [...accessMap.keys()];
   // A supplied `accounts` filter is intersected with what the user may see,
   // never trusted on its own. The result replaces `accounts` wholesale, so the
   // query receives one list that is both the access gate and the filter.
@@ -231,7 +236,7 @@ export const findVisible = async (
     // An expansion that matched nothing means no transaction can match. The
     // query treats an empty list as "no category filter", so returning early
     // is what keeps that from widening into every transaction.
-    if (categoryIds.length === 0) return { transactions: [], accessibleIds, accountIds };
+    if (categoryIds.length === 0) return { transactions: [], accessibleIds, accessMap, accountIds };
   }
 
   const transactions = await transactionQueries.getTransactions({
@@ -239,7 +244,7 @@ export const findVisible = async (
     accounts: accountIds,
     categories: categoryIds,
   });
-  return { transactions, accessibleIds, accountIds };
+  return { transactions, accessibleIds, accessMap, accountIds };
 };
 
 /** The account with its running balance, or unchanged when it has none. */
@@ -249,6 +254,14 @@ function withBalance(
 ): import('../types').TransactionAccount {
   const balance = balances.get(account.id);
   return balance === undefined ? account : { ...account, balance };
+}
+
+/** The account with the caller's level on it, null when they cannot reach it. */
+function withAccessLevel(
+  account: import('../types').TransactionAccount,
+  accessMap: Map<number, AccessLevel>
+): import('../types').TransactionAccount {
+  return { ...account, access_level: accessMap.get(account.id) ?? null };
 }
 
 async function attachRunningBalances(

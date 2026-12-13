@@ -336,7 +336,10 @@ Visibility follows accounts, not `transactions.user_id`: a transaction is
 visible when the user can reach at least one of its accounts.
 `transactions.user_id` records who entered the row (or the owner who
 inherited it, see account shares above) and must never be used as an access
-filter. Permission checks live in the service layer via
+filter. Each transaction's accounts carry `owner_name`, and in the list
+(`GET /api/transactions`) also the caller's `access_level` (null when they
+cannot reach the account), so the list labels others' accounts
+`Name (Owner)` like the account tree. Permission checks live in the service layer via
 `requireLevel` / `requireLevelOnAll`; `db/queries/*` filter by account id
 only.
 

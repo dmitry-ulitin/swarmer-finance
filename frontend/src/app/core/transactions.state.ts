@@ -31,10 +31,20 @@ function shownSide(t: Transaction, type: TransactionType, accountFilter: number[
   return filtered(t.credit_account) && !filtered(t.debit_account) ? 'credit' : 'debit';
 }
 
+/**
+ * The account's name, with its owner when it is someone else's — the same
+ * rule as the account tree. An unreachable account (null level) is never
+ * the user's own.
+ */
+function accountLabel(a: TransactionAccount): string {
+  return a.owner_name && (a.access_level ?? 0) < 3 ? `${a.name} (${a.owner_name})` : a.name;
+}
+
 function accountName(t: Transaction, type: TransactionType): string {
-  if (type === TransactionType.Expense) return t.debit_account?.name ?? '';
-  if (type === TransactionType.Income) return t.credit_account?.name ?? '';
-  return `${t.debit_account?.name ?? '?'} → ${t.credit_account?.name ?? '?'}`;
+  const label = (a: TransactionAccount | null) => (a ? accountLabel(a) : null);
+  if (type === TransactionType.Expense) return label(t.debit_account) ?? '';
+  if (type === TransactionType.Income) return label(t.credit_account) ?? '';
+  return `${label(t.debit_account) ?? '?'} → ${label(t.credit_account) ?? '?'}`;
 }
 
 function toView(t: Transaction, accountFilter: number[]): TransactionView {

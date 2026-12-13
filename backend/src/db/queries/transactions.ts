@@ -68,6 +68,8 @@ interface TransactionRow extends Transaction {
   credit_account_name: string | null;
   credit_account_currency: string | null;
   credit_account_scale: number | null;
+  debit_account_owner_name: string | null;
+  credit_account_owner_name: string | null;
   txid: string | null;
 }
 
@@ -90,10 +92,12 @@ function toDTO(row: TransactionRow): TransactionDTO {
         }
       : null,
     debit_account: row.debit_account_id != null
-      ? { id: row.debit_account_id, name: row.debit_account_name!, currency: row.debit_account_currency!, scale: row.debit_account_scale! }
+      ? { id: row.debit_account_id, name: row.debit_account_name!, currency: row.debit_account_currency!, scale: row.debit_account_scale!,
+          owner_name: row.debit_account_owner_name! }
       : null,
     credit_account: row.credit_account_id != null
-      ? { id: row.credit_account_id, name: row.credit_account_name!, currency: row.credit_account_currency!, scale: row.credit_account_scale! }
+      ? { id: row.credit_account_id, name: row.credit_account_name!, currency: row.credit_account_currency!, scale: row.credit_account_scale!,
+          owner_name: row.credit_account_owner_name! }
       : null,
     debit: row.debit,
     credit: row.credit,
@@ -115,6 +119,7 @@ const WITH_DETAILS_SQL = `
          cp.full_name as category_full_name, cp.root_id as category_root_id,
          da.name as debit_account_name, da.currency as debit_account_currency, da.scale as debit_account_scale,
          ca.name as credit_account_name, ca.currency as credit_account_currency, ca.scale as credit_account_scale,
+         du.name as debit_account_owner_name, cau.name as credit_account_owner_name,
          -- The on-chain txid, only for a row a sync of one of its accounts
          -- wrote: a statement-import hash is never in chain_seen_txids.
          (SELECT s.txid FROM chain_seen_txids s
@@ -127,6 +132,8 @@ const WITH_DETAILS_SQL = `
   LEFT JOIN category_paths cp ON cp.id = c.id
   LEFT JOIN accounts da ON t.debit_account_id = da.id
   LEFT JOIN accounts ca ON t.credit_account_id = ca.id
+  LEFT JOIN users du ON du.id = da.user_id
+  LEFT JOIN users cau ON cau.id = ca.user_id
 `;
 
 export const getTransactionDTOById = async (id: number): Promise<TransactionDTO | null> => {

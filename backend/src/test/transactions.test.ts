@@ -693,4 +693,61 @@ describe('Transactions API', () => {
       await insert(null, testAccountId, secondAccountId);
     });
   });
+
+  describe('GET /api/transactions — account owners and levels', () => {
+    let aliceId: number;
+    let sharedId: number;
+    let privateId: number;
+
+    beforeAll(async () => {
+      const u = await pool.query(
+        `INSERT INTO users (email, password_hash, name) VALUES ($1, 'x', 'Alice') RETURNING id`,
+        [`alice${Date.now()}@example.com`]
+      );
+      aliceId = u.rows[0].id;
+      const acc = async (name: string) => (await pool.query(
+        `INSERT INTO accounts (user_id, name, currency, start_balance, scale)
+         VALUES ($1, $2, 'USD', 0, 2) RETURNING id`,
+        [aliceId, name]
+      )).rows[0].id as number;
+      sharedId = await acc('Alice Shared');
+      privateId = await acc('Alice Private');
+      await pool.query(
+        'INSERT INTO account_shares (account_id, user_id, level) VALUES ($1, $2, 1)',
+        [sharedId, testUserId]
+      );
+      await pool.query(
+        `INSERT INTO transactions (user_id, debit_account_id, credit_account_id, category_id, debit, credit, date, description)
+         VALUES ($1, $2, NULL, 4, 100, 100, '2001-01-02', 'owners-expense'),
+                ($3, $4, $5, NULL, 200, 200, '2001-01-01', 'owners-transfer')`,
+        [aliceId, sharedId, testUserId, testAccountId, privateId]
+      );
+    });
+
+    afterAll(async () => {
+      await pool.query(
+        'DELETE FROM transactions WHERE debit_account_id = ANY($1::int[]) OR credit_account_id = ANY($1::int[])',
+        [[sharedId, privateId]]
+      );
+      await pool.query('DELETE FROM account_shares WHERE account_id = $1', [sharedId]);
+      await pool.query('DELETE FROM accounts WHERE user_id = $1', [aliceId]);
+      await pool.query('DELETE FROM users WHERE id = $1', [aliceId]);
+    });
+
+    it('carries each account\'s owner and the caller\'s level, null where unreachable', async () => {
+      const res = await request(app)
+        .get('/api/transactions')
+        .query({ to: '2001-12-31' })
+        .set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(200);
+      const byDesc = (d: string) => res.body.data.find((t: { description: string }) => t.description === d);
+
+      const expense = byDesc('owners-expense');
+      expect(expense.debit_account).toMatchObject({ id: sharedId, owner_name: 'Alice', access_level: 1 });
+
+      const transfer = byDesc('owners-transfer');
+      expect(transfer.debit_account).toMatchObject({ id: testAccountId, access_level: 4 });
+      expect(transfer.credit_account).toMatchObject({ id: privateId, owner_name: 'Alice', access_level: null });
+    });
+  });
 });
