@@ -11,7 +11,7 @@
         <span class="info">
             <span class="meta">
                 {{ t.accountName }}
-                @if (t.category) { · {{ t.category.fullName || t.category.name }} }
+                @if (t.category) { · <span [style.color]="t.category.color">{{ t.category.fullName || t.category.name }}</span> }
             </span>
             <span class="description">{{ t.description || t.payee || '—' }}</span>
         </span>
