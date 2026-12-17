@@ -18,6 +18,11 @@ describe('App', () => {
   });
 
   it('should render title', async () => {
+    // jsdom has no matchMedia, which Taiga's dark-mode token reads.
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false, addEventListener() {}, removeEventListener() {},
+    }));
+    onTestFinished(() => { vi.unstubAllGlobals(); });
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
